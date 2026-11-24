@@ -1,0 +1,20 @@
+{
+  "name": "gmail-codemode-agent",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "@cloudflare/codemode": "latest",
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "latest",
+    "unpdf": "^1.9.1",
+    "zod": "^4.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "latest"
+  }
+}

@@ -1,0 +1,22 @@
+# Dependencies
+node_modules/
+
+# Environment files and secrets
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Deployment and build output
+.vercel/
+.wrangler/
+dist/
+build/
+coverage/
+
+# Logs and OS files
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db

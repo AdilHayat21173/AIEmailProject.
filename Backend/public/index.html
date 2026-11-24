@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Job application assistant</title>
+<style>
+:root{--bg:#0b0b0c;--surface:#151517;--fg:#f4f4f5;--mut:#9a9a9f;--line:#2a2a2d;--me:#232326;--ac:#fff;--on-ac:#0b0b0c;--warn:#f5c26b;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#fff;--surface:#f6f6f7;--fg:#0b0b0c;--mut:#6b6b70;--line:#e2e2e5;--me:#ececee;--ac:#0b0b0c;--on-ac:#fff;--warn:#9a5b00;color-scheme:light}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif;display:flex;flex-direction:column;max-width:760px;margin:auto}
+header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header b{font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--mut);text-decoration:none;white-space:nowrap}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;border:1px solid var(--mut)}
+.chip.on{color:var(--fg)}.chip.on::before{background:var(--fg);border-color:var(--fg)}
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.m{white-space:pre-wrap;max-width:85%;padding:8px 12px;border-radius:10px}
+.user{align-self:flex-end;background:var(--me)}.assistant{border:1px solid var(--line);background:var(--surface)}
+.assistant a{color:var(--fg)}
+.draft{border:1px solid var(--fg);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--surface)}
+.draft label{color:var(--mut);font-size:14px}.warn{color:var(--warn);font-size:14px}
+.draft input,.draft textarea,form textarea{width:100%;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:inherit;font:inherit}
+form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);align-items:flex-end}
+form textarea{flex:1;resize:vertical;max-height:200px}
+button,.btn{padding:8px 14px;border:1px solid var(--ac);border-radius:8px;background:var(--ac);color:var(--on-ac);font:inherit;cursor:pointer;text-decoration:none}
+button.alt,.btn.alt{background:transparent;color:var(--fg);border-color:var(--line)}button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}input[type=file]{display:none}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+</style></head><body>
+<header><b>Job application assistant</b>
+<span class="row"><span class="chip" id="cv">No CV</span><span id="sheets"></span>
+<label class="btn alt" for="cvf">Upload CV</label><input id="cvf" type="file" accept="application/pdf"></span></header>
+<div id="log" aria-live="polite"></div>
+<form id="f">
+<textarea id="q" rows="2" placeholder="Paste a job description, attach a screenshot, or ask about your email" required></textarea>
+<label class="btn alt" for="imf" id="iml">Screenshot</label><input id="imf" type="file" accept="image/*">
+<button id="go">Send</button></form>
+<script>
+const $=id=>document.getElementById(id),log=$("log"),q=$("q"),go=$("go");
+const history=[];let image=null,card=null,cvFile="",cvLabel="";
+const short=(s,n)=>s&&s.length>n?s.slice(0,n-1)+"…":s||"";
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+function add(role,text){const d=document.createElement("div");d.className="m "+role;d.textContent=text;log.append(d);d.scrollIntoView();return d}
+function post(url,body,headers){return fetch(url,{method:"POST",headers:headers||{"Content-Type":"application/json"},body:typeof body==="string"||body instanceof ArrayBuffer?body:JSON.stringify(body)}).then(async r=>({ok:r.ok,data:await r.json()}))}
+function setCv(file,name){cvFile=file||"";if(file&&name)store.set("cvname:"+file,name);cvLabel=short(name||store.get("cvname:"+file)||(file||"").replace(/\.pdf$/i,""),22);
+  const el=$("cv");el.textContent=file?"CV: "+cvLabel:"No CV";el.title=file||"";el.className="chip"+(file?" on":"")}
+function setSheets(state,url){const box=$("sheets");box.textContent="";let el;
+  if(state==="ok"){el=document.createElement(url?"a":"span");if(url){el.href=url;el.target="_blank";el.rel="noopener"}el.className="chip on";el.textContent="Sheets connected"}
+  else if(state==="fail"){el=document.createElement("a");el.href="/auth/login";el.className="btn alt";el.textContent="Connect Sheets"}
+  else{el=document.createElement("span");el.className="chip";el.textContent="Sheets";el.title="Status shows after your first send"}
+  if(state==="ok"||state==="fail")store.set("sheets",state);box.append(el)}
+async function resize(file){const b=await createImageBitmap(file),s=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement("canvas");
+  c.width=Math.round(b.width*s);c.height=Math.round(b.height*s);c.getContext("2d").drawImage(b,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8)}
+$("imf").onchange=async e=>{const f=e.target.files[0];if(!f)return;image=await resize(f);$("iml").textContent="Screenshot attached";e.target.value=""};
+$("cvf").onchange=async e=>{const f=e.target.files[0];if(!f)return;$("cv").textContent="Reading CV…";
+  const r=await post("/api/cv",await f.arrayBuffer(),{"Content-Type":"application/pdf","x-filename":f.name});
+  if(r.ok){setCv(r.data.cv,r.data.profile&&r.data.profile.name);add("assistant","CV ready"+(r.data.profile&&r.data.profile.name?" for "+r.data.profile.name:"")+". Paste a job description or attach a screenshot.")}
+  else{setCv(cvFile,cvLabel);add("assistant",r.data.error)}e.target.value=""};
+function field(c,label,el){const l=document.createElement("label");l.textContent=label;c.append(l,el);return el}
+function showDraft(d){
+  card?.remove();const c=card=document.createElement("div");c.className="draft";
+  const to=field(c,"To",Object.assign(document.createElement("input"),{value:d.to,type:"email"}));
+  const sub=field(c,"Subject",Object.assign(document.createElement("input"),{value:d.subject}));
+  const body=field(c,"Message",Object.assign(document.createElement("textarea"),{value:d.body,rows:10}));
+  (d.warnings||[]).forEach(w=>{const p=document.createElement("div");p.className="warn";p.textContent=w;c.append(p)});
+  if(d.attachCv){const p=document.createElement("div");p.className="warn";p.textContent="Attached: "+(cvFile||"CV");c.append(p)}
+  const ok=document.createElement("button"),no=document.createElement("button"),row=document.createElement("div");
+  ok.textContent="Send email";no.textContent="Cancel";no.className="alt";row.className="row";row.append(ok,no);c.append(row);
+  c.get=()=>({to:to.value,subject:sub.value,body:body.value,attachCv:d.attachCv,token:d.token});
+  no.onclick=()=>{c.remove();card=null;add("assistant","Cancelled. Nothing was sent.")};
+  ok.onclick=async()=>{if(!confirm("Send this email to "+to.value+"?"))return;ok.disabled=no.disabled=true;
+    let r=await post("/api/send",c.get());
+    if(r.data.duplicate&&confirm(r.data.error+"\n\nSend anyway?"))r=await post("/api/send",{...c.get(),force:true});
+    if(r.ok){const bad=r.data.trackingError||r.data.tracked===false;c.remove();card=null;setSheets(bad?"fail":"ok");
+      add("assistant",bad?"Sent to "+r.data.to+". Tracker update failed"+(typeof r.data.trackingError==="string"?" ("+r.data.trackingError+")":"")+". Do not send again.":"Sent to "+r.data.to+". Saved to tracker.")}
+    else{ok.disabled=no.disabled=false;add("assistant","Not sent: "+r.data.error)}};
+  log.append(c);c.scrollIntoView();
+}
+$("f").onsubmit=async e=>{e.preventDefault();const text=q.value.trim();if(!text)return;q.value="";
+  add("user",image?text+"\n[screenshot attached]":text);history.push({role:"user",content:text});go.disabled=true;const wait=add("assistant","Working…");
+  const r=await post("/api/chat",{messages:history,image,draft:card?.get()});image=null;$("iml").textContent="Screenshot";wait.remove();go.disabled=false;
+  if(!r.ok){add("assistant",r.data.error||"Something went wrong.");return}
+  add("assistant",r.data.reply||"");history.push({role:"assistant",content:r.data.reply||""});
+  if(r.data.draft)showDraft(r.data.draft)};
+fetch("/api/session").then(r=>r.json()).then(s=>{
+  if(!s.signedIn){const m=add("assistant","Connect your Gmail account to start. ");const a=document.createElement("a");a.href="/auth/login";a.textContent="Connect Gmail";m.append(a);return}
+  setCv(s.cv,s.cvName);setSheets(s.sheetsConnected===true?"ok":s.sheetsConnected===false?"fail":store.get("sheets"),s.sheetUrl)});
+</script></body></html>
