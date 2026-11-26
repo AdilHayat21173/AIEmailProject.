@@ -1,14 +1,15 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "gmail-codemode-agent",
+  "name": "aiemailproject",
   "main": "src/index.js",
   // Set this to today's date
   "compatibility_date": "2026-11-24",
   "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
   // Required by DynamicWorkerExecutor (runs generated code in isolated Workers)
   "worker_loaders": [{ "binding": "LOADER" }],
   // Stores the Gmail refresh token. Run: npx wrangler kv namespace create TOKENS
-  "kv_namespaces": [{ "binding": "TOKENS", "id": "REPLACE_WITH_KV_ID" }],
+  "kv_namespaces": [{ "binding": "TOKENS", "id": "79bb9b139c764b79b77ab67b5e1749e7" }],
   // Static chat UI; API, auth and MCP routes go to the Worker first
   "assets": { "directory": "./public", "run_worker_first": ["/mcp", "/auth/*", "/api/*"] },
   // Non-secret config only. Secrets go in .dev.vars / `wrangler secret put`
